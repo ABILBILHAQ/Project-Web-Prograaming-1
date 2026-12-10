@@ -5,6 +5,7 @@
   "type": "module",
   "main": "src/index.js",
   "scripts": {
+    "build": "cd .. && npm install --include=dev && npm run build && node --input-type=module -e \"import fs from 'node:fs'; fs.rmSync('server/dist', { recursive: true, force: true }); fs.cpSync('dist', 'server/dist', { recursive: true });\"",
     "start": "node src/index.js",
     "dev": "node --watch src/index.js"
   },
