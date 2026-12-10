@@ -2,16 +2,22 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const rawSupabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim();
+const rawSupabaseKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined)?.trim();
+
+export const isSupabaseConfigured = Boolean(rawSupabaseUrl && rawSupabaseKey);
+
+// Fallback aman agar aplikasi tidak crash (white screen) saat di-deploy ke Vercel tanpa env Supabase
+const SUPABASE_URL = rawSupabaseUrl || "https://placeholder-disabled.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = rawSupabaseKey || "public-anon-key-placeholder";
 
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
-    storage: localStorage,
-    persistSession: true,
-    autoRefreshToken: true,
+    storage: typeof window !== "undefined" ? localStorage : undefined,
+    persistSession: isSupabaseConfigured,
+    autoRefreshToken: isSupabaseConfigured,
   }
 });

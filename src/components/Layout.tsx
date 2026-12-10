@@ -32,7 +32,7 @@ export const Layout = ({ children }: LayoutProps) => {
       }
       supabase.auth.getSession().then(({ data }) => {
         setIsLoggedIn(!!data?.session);
-      }).catch(() => {});
+      }).catch(() => { });
     };
 
     checkAuth();
@@ -62,7 +62,7 @@ export const Layout = ({ children }: LayoutProps) => {
     clearAdminSession();
     try {
       await supabase.auth.signOut();
-    } catch {}
+    } catch { }
     setIsLoggedIn(false);
     navigate("/");
   };
@@ -136,7 +136,7 @@ export const Layout = ({ children }: LayoutProps) => {
           <p className="font-medium text-foreground mb-1">
             Sistem Evaluasi Kepuasan Mahasiswa Terhadap Kegiatan PKKMB
           </p>
-          <p>Berbasis Analisis Sentimen · Powered by Team CC26-PSU342</p>
+          <p>Berbasis Analisis Sentimen · Powered by kelompok 4</p>
         </div>
       </footer>
     </div>

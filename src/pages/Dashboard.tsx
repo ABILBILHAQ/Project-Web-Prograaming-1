@@ -17,7 +17,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Layout } from "@/components/Layout";
 import { SentimentBadge, type Sentiment } from "@/components/SentimentBadge";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
 import { getStoredFeedbacks, syncFeedbacksFromBackend } from "@/lib/feedbackStore";
 import { formatDistanceToNow } from "date-fns";
 import { id as localeId } from "date-fns/locale";
@@ -76,18 +76,20 @@ const Dashboard = () => {
     };
     window.addEventListener("pkkmb-feedback-change", handleFeedbackChange);
 
-    // Realtime Supabase channel (opsional jika aktif)
+    // Realtime Supabase channel (hanya aktif bila variabel Supabase dikonfigurasi)
     let channel: any = null;
-    try {
-      channel = supabase
-        .channel("feedback-changes")
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "feedback" },
-          () => load()
-        )
-        .subscribe();
-    } catch {}
+    if (isSupabaseConfigured) {
+      try {
+        channel = supabase
+          .channel("feedback-changes")
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "feedback" },
+            () => load()
+          )
+          .subscribe();
+      } catch {}
+    }
 
     return () => {
       window.removeEventListener("pkkmb-feedback-change", handleFeedbackChange);

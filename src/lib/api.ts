@@ -1,7 +1,34 @@
 import type { Sentiment } from "./gemini";
 import type { FeedbackRow } from "./feedbackStore";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
+/**
+ * Menentukan base URL backend API.
+ * - Di komputer lokal (localhost / 127.0.0.1): default ke http://localhost:3000
+ * - Di domain publik seperti Vercel (*.vercel.app): hanya memanggil API bila VITE_API_BASE_URL
+ *   diarahkan ke URL server online (bukan localhost), sehingga tidak memicu Mixed Content / timeout.
+ */
+function resolveApiBase(): string | null {
+  const envUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)
+    ?.trim()
+    .replace(/\/+$/, "");
+
+  const isLocalBrowser =
+    typeof window === "undefined" ||
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1";
+
+  if (envUrl) {
+    const pointsToLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(envUrl);
+    if (!isLocalBrowser && pointsToLocal) {
+      return null;
+    }
+    return envUrl;
+  }
+
+  return isLocalBrowser ? "http://localhost:3000" : null;
+}
+
+const API_BASE = resolveApiBase();
 
 export interface FeedbackQueryParams {
   page?: number;
@@ -37,6 +64,7 @@ export interface FeedbackStatsResponse {
  * Cek status koneksi ke Backend & Database MySQL
  */
 export async function checkServerHealth(): Promise<{ ok: boolean; database: string }> {
+  if (!API_BASE) return { ok: false, database: "offline" };
   try {
     const res = await fetch(`${API_BASE}/health`, { signal: AbortSignal.timeout(3000) });
     if (!res.ok) return { ok: false, database: "disconnected" };
@@ -51,6 +79,7 @@ export async function checkServerHealth(): Promise<{ ok: boolean; database: stri
  * Ambil daftar feedback dari MySQL
  */
 export async function fetchFeedbacksApi(params?: FeedbackQueryParams): Promise<FeedbackListResponse | null> {
+  if (!API_BASE) return null;
   try {
     const searchParams = new URLSearchParams();
     if (params?.page) searchParams.set("page", String(params.page));
@@ -85,6 +114,7 @@ export async function createFeedbackApi(data: {
   sentiment: Sentiment;
   confidence: number;
 }): Promise<FeedbackRow | null> {
+  if (!API_BASE) return null;
   try {
     const res = await fetch(`${API_BASE}/api/v1/feedback`, {
       method: "POST",
@@ -116,6 +146,7 @@ export async function bulkCreateFeedbackApi(items: Array<{
   sentiment: Sentiment;
   confidence: number;
 }>): Promise<{ success: boolean; count: number } | null> {
+  if (!API_BASE) return null;
   try {
     const res = await fetch(`${API_BASE}/api/v1/feedback/bulk`, {
       method: "POST",
@@ -149,6 +180,7 @@ export async function updateFeedbackApi(
     confidence: number;
   }>
 ): Promise<FeedbackRow | null> {
+  if (!API_BASE) return null;
   try {
     const res = await fetch(`${API_BASE}/api/v1/feedback/${id}`, {
       method: "PUT",
@@ -170,6 +202,7 @@ export async function updateFeedbackApi(
  * Hapus feedback dari database MySQL
  */
 export async function deleteFeedbackApi(id: string): Promise<boolean> {
+  if (!API_BASE) return false;
   try {
     const res = await fetch(`${API_BASE}/api/v1/feedback/${id}`, {
       method: "DELETE",
@@ -186,6 +219,7 @@ export async function deleteFeedbackApi(id: string): Promise<boolean> {
  * Hapus semua feedback dari database MySQL
  */
 export async function deleteAllFeedbackApi(): Promise<boolean> {
+  if (!API_BASE) return false;
   try {
     const res = await fetch(`${API_BASE}/api/v1/feedback`, {
       method: "DELETE",
@@ -207,6 +241,9 @@ export async function loginAdminApi(email: string, password: string): Promise<{
   token?: string;
   error?: string;
 }> {
+  if (!API_BASE) {
+    return { success: false, error: "Mode standalone aktif (tanpa server MySQL eksternal)" };
+  }
   try {
     const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
       method: "POST",

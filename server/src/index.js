@@ -17,6 +17,17 @@ app.use(cors());
 app.use(express.json({ limit: "5mb" }));
 app.use(morgan("tiny"));
 
+// Root info endpoint
+app.get("/", (_req, res) => {
+  res.json({
+    name: "PKKMB Feedback API (MySQL)",
+    status: "ok",
+    docs: "/api/v1",
+    health: "/health",
+    note: "Ini adalah layanan backend API. Untuk men-deploy tampilan web frontend di Vercel, pastikan Root Directory diatur ke './' (root project), bukan 'server'.",
+  });
+});
+
 // Health check
 app.get("/health", async (_req, res) => {
   let dbStatus = "unknown";
