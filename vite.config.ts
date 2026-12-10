@@ -46,8 +46,17 @@ export default defineConfig(({ mode }) => {
               if (id.includes("react-router-dom") || id.includes("react-dom") || id.includes("/react/")) {
                 return "vendor-react";
               }
+              if (id.includes("/xlsx/")) {
+                return "vendor-excel";
+              }
+              if (id.includes("/jspdf/") || id.includes("/jspdf-autotable/")) {
+                return "vendor-pdf";
+              }
               if (id.includes("recharts") || id.includes("d3-") || id.includes("victory-vendor")) {
                 return "vendor-charts";
+              }
+              if (id.includes("@radix-ui")) {
+                return "vendor-radix";
               }
               if (id.includes("@supabase")) {
                 return "vendor-supabase";

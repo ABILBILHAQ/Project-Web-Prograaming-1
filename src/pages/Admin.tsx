@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Download, Search, Trash2, Loader2, AlertTriangle, Eye, Key, CheckCircle, RefreshCw, FileText, FileSpreadsheet, FileDown } from "lucide-react";
-import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -210,41 +207,52 @@ const Admin = () => {
     toast.success("Data berhasil diekspor ke format CSV");
   };
 
-  const exportExcel = () => {
-    const rows = filtered.map((f) => ({
-      Nama: f.name || "Anonim",
-      "Program Studi": f.prodi,
-      Komentar: f.comment,
-      Sentimen:
-        f.sentiment === "positive"
-          ? "Positif"
-          : f.sentiment === "negative"
-          ? "Negatif"
-          : "Netral",
-      "Confidence (%)": Math.round(f.confidence * 100),
-      Tanggal: format(new Date(f.created_at), "dd MMM yyyy, HH:mm"),
-    }));
+  const exportExcel = async () => {
+    try {
+      const XLSX = await import("xlsx");
+      const rows = filtered.map((f) => ({
+        Nama: f.name || "Anonim",
+        "Program Studi": f.prodi,
+        Komentar: f.comment,
+        Sentimen:
+          f.sentiment === "positive"
+            ? "Positif"
+            : f.sentiment === "negative"
+            ? "Negatif"
+            : "Netral",
+        "Confidence (%)": Math.round(f.confidence * 100),
+        Tanggal: format(new Date(f.created_at), "dd MMM yyyy, HH:mm"),
+      }));
 
-    const ws = XLSX.utils.json_to_sheet(rows);
+      const ws = XLSX.utils.json_to_sheet(rows);
 
-    // Set column widths
-    ws["!cols"] = [
-      { wch: 20 }, // Nama
-      { wch: 25 }, // Program Studi
-      { wch: 60 }, // Komentar
-      { wch: 12 }, // Sentimen
-      { wch: 15 }, // Confidence
-      { wch: 22 }, // Tanggal
-    ];
+      // Set column widths
+      ws["!cols"] = [
+        { wch: 20 }, // Nama
+        { wch: 25 }, // Program Studi
+        { wch: 60 }, // Komentar
+        { wch: 12 }, // Sentimen
+        { wch: 15 }, // Confidence
+        { wch: 22 }, // Tanggal
+      ];
 
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Feedback PKKMB");
-    XLSX.writeFile(wb, `feedback-pkkmb-${format(new Date(), "yyyyMMdd-HHmm")}.xlsx`);
-    toast.success("Data berhasil diekspor ke format Excel (.xlsx)");
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Feedback PKKMB");
+      XLSX.writeFile(wb, `feedback-pkkmb-${format(new Date(), "yyyyMMdd-HHmm")}.xlsx`);
+      toast.success("Data berhasil diekspor ke format Excel (.xlsx)");
+    } catch (err) {
+      console.error("Gagal mengekspor Excel:", err);
+      toast.error("Gagal memuat modul ekspor Excel.");
+    }
   };
 
-  const exportPDF = () => {
-    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const exportPDF = async () => {
+    try {
+      const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+        import("jspdf"),
+        import("jspdf-autotable"),
+      ]);
+      const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
 
     // Header
     doc.setFillColor(30, 41, 59);
@@ -331,8 +339,12 @@ const Admin = () => {
       );
     }
 
-    doc.save(`feedback-pkkmb-${format(new Date(), "yyyyMMdd-HHmm")}.pdf`);
-    toast.success("Laporan berhasil diekspor ke format PDF");
+      doc.save(`feedback-pkkmb-${format(new Date(), "yyyyMMdd-HHmm")}.pdf`);
+      toast.success("Laporan berhasil diekspor ke format PDF");
+    } catch (err) {
+      console.error("Gagal mengekspor PDF:", err);
+      toast.error("Gagal memuat modul ekspor PDF.");
+    }
   };
 
   const handleGenerateSaran = async (row: FeedbackRow) => {
