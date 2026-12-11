@@ -4,56 +4,58 @@ import { SchoolIcon } from "@/components/SchoolIcon";
 import { Button } from "@/components/ui/button";
 import { Layout } from "@/components/Layout";
 import { preloadRoute } from "@/lib/preload";
+import kampusBg from "@/assets/kampus-bg.jpg";
 
 const Index = () => {
   return (
     <Layout>
       {/* Hero */}
-      <section className="relative isolate overflow-hidden border-b">
-        {/* Gambar latar kampus */}
-        <img
-          src="/backgrounKampus.jpg"
-          alt=""
-          aria-hidden="true"
-          fetchPriority="high"
-          decoding="async"
-          className="absolute inset-0 -z-20 h-full w-full object-cover object-center"
-        />
-        {/* Overlay warna tema agar gambar tidak terlalu terang */}
+      <section className="relative overflow-hidden border-b bg-background">
+        {/* Preload gambar ber-hash tanpa pernah menampilkan ikon broken image */}
+        <img src={kampusBg} alt="" aria-hidden="true" fetchPriority="high" className="hidden" />
+        {/* Gambar latar kampus: proporsi banner horizontal/landscape penuh dari ujung ke ujung seperti desktop */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 -z-10"
+          className="pointer-events-none select-none absolute inset-0 z-0 bg-cover bg-center bg-no-repeat"
           style={{
-            background:
-              "radial-gradient(ellipse at 50% 0%, hsl(var(--primary) / 0.18) 0%, transparent 60%), " +
-              "linear-gradient(180deg, hsl(var(--background) / 0.80) 0%, hsl(var(--card) / 0.78) 55%, hsl(var(--background) / 0.96) 100%)",
+            backgroundImage: `url("${kampusBg}"), url("/backgrounKampus.jpg")`,
           }}
         />
-        <div className="container py-16 md:py-24">
+        {/* Overlay warna tema agar gambar tidak terlalu terang namun gedung tetap terlihat jelas */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-10"
+          style={{
+            background:
+              "radial-gradient(ellipse at 50% 15%, hsl(var(--primary) / 0.20) 0%, transparent 65%), " +
+              "linear-gradient(180deg, hsl(var(--background) / 0.72) 0%, hsl(var(--card) / 0.68) 50%, hsl(var(--background) / 0.88) 100%)",
+          }}
+        />
+        <div className="relative z-20 container px-4 sm:px-8 py-5 sm:py-12 md:py-24">
           <div className="max-w-3xl mx-auto text-center animate-fade-in">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent text-accent-foreground text-xs font-medium mb-6">
-              <SchoolIcon size={16} className="text-primary" />
+            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-accent text-accent-foreground text-[11px] sm:text-xs font-medium mb-2 sm:mb-6">
+              <SchoolIcon size={14} className="text-primary" />
               Sistem Evaluasi PKKMB Kampus
             </div>
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-foreground mb-6 drop-shadow-[0_2px_12px_rgba(0,0,0,0.45)]">
+            <h1 className="text-xl sm:text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-foreground mb-2 sm:mb-6 leading-snug sm:leading-tight drop-shadow-[0_2px_12px_rgba(0,0,0,0.45)]">
               Evaluasi Kepuasan Mahasiswa terhadap{" "}
               <span className="text-primary">Kegiatan PKKMB</span>
             </h1>
-            <p className="text-lg text-foreground/80 mb-8 max-w-2xl mx-auto leading-relaxed">
+            <p className="text-[11px] sm:text-base md:text-lg text-foreground/85 mb-3.5 sm:mb-8 max-w-2xl mx-auto leading-relaxed">
               Platform evaluasi berkala untuk menghimpun dan menganalisis aspirasi, kritik, serta saran mahasiswa baru secara terstruktur guna mendukung peningkatan mutu kegiatan pengenalan kampus.
             </p>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <Button asChild size="lg" className="shadow-elegant">
+            <div className="flex flex-row flex-wrap gap-2 sm:gap-3 justify-center">
+              <Button asChild size="lg" className="shadow-elegant h-8 px-3.5 text-xs sm:h-11 sm:px-8 sm:text-sm">
                 <Link
                   to="/feedback"
                   onMouseEnter={() => preloadRoute("feedback")}
                   onTouchStart={() => preloadRoute("feedback")}
                 >
                   Isi Form Evaluasi
-                  <ArrowRight className="ml-2 h-4 w-4" />
+                  <ArrowRight className="ml-1.5 sm:ml-2 h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="outline" className="bg-background/40 backdrop-blur-sm">
+              <Button asChild size="lg" variant="outline" className="bg-background/40 backdrop-blur-sm h-8 px-3.5 text-xs sm:h-11 sm:px-8 sm:text-sm">
                 <Link
                   to="/dashboard"
                   onMouseEnter={() => preloadRoute("dashboard")}
