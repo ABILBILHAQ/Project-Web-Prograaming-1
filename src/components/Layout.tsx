@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { GraduationCap, BarChart3, MessageSquarePlus, Shield, LogOut } from "lucide-react";
+import { BarChart3, MessageSquarePlus, Shield, LogOut } from "lucide-react";
+import { SchoolIcon } from "@/components/SchoolIcon";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { getAdminSession, clearAdminSession } from "@/lib/feedbackStore";
@@ -11,8 +12,12 @@ interface LayoutProps {
   children: React.ReactNode;
 }
 
+const HomeIcon = ({ className }: { className?: string }) => (
+  <SchoolIcon size={18} className={className} />
+);
+
 const navItems = [
-  { to: "/", label: "Beranda", icon: GraduationCap },
+  { to: "/", label: "Beranda", icon: HomeIcon },
   { to: "/feedback", label: "Beri Feedback", icon: MessageSquarePlus },
   { to: "/dashboard", label: "Dashboard", icon: BarChart3 },
   { to: "/admin", label: "Admin", icon: Shield },
@@ -73,7 +78,7 @@ export const Layout = ({ children }: LayoutProps) => {
         <div className="container flex h-16 items-center justify-between">
           <Link to="/" className="flex items-center gap-2 font-semibold text-primary">
             <div className="h-9 w-9 rounded-lg bg-gradient-hero flex items-center justify-center shadow-elegant">
-              <GraduationCap className="h-5 w-5 text-primary-foreground" />
+              <SchoolIcon size={24} className="text-primary-foreground" />
             </div>
             <span className="hidden sm:inline text-sm leading-tight">
               Evaluasi PKKMB
