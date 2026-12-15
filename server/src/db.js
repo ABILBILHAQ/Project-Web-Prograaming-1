@@ -69,6 +69,7 @@ async function initTables(p) {
     CREATE TABLE IF NOT EXISTS \`feedback\` (
       \`id\` VARCHAR(50) NOT NULL,
       \`name\` VARCHAR(100) DEFAULT NULL,
+      \`is_anonymous\` TINYINT(1) NOT NULL DEFAULT 0,
       \`prodi\` VARCHAR(100) NOT NULL,
       \`comment\` TEXT NOT NULL,
       \`sentiment\` ENUM('positive', 'negative', 'neutral') NOT NULL,
@@ -80,6 +81,14 @@ async function initTables(p) {
       INDEX \`idx_created_at\` (\`created_at\`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `);
+
+  // Migrasi otomatis untuk tabel lama yang belum memiliki kolom is_anonymous
+  const [anonCols] = await p.query("SHOW COLUMNS FROM `feedback` LIKE 'is_anonymous'");
+  if (anonCols.length === 0) {
+    await p.query(
+      "ALTER TABLE `feedback` ADD COLUMN `is_anonymous` TINYINT(1) NOT NULL DEFAULT 0 AFTER `name`"
+    );
+  }
 
   // 2. Tabel users (admin)
   await p.query(`

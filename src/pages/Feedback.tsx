@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { z } from "zod";
-import { Loader2, Send, ArrowRight, CheckCircle2, Upload, FileSpreadsheet, FileText } from "lucide-react";
+import { Loader2, Send, ArrowRight, CheckCircle2, Upload, FileSpreadsheet, FileText, UserRound, VenetianMask, ShieldAlert, Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -29,7 +30,9 @@ import {
   submitFeedbackWithSync,
   bulkSubmitFeedbackWithSync,
   getAdminSession,
+  maskAnonymousName,
 } from "@/lib/feedbackStore";
+import { detectProfanity } from "@/lib/profanity";
 import { toast } from "sonner";
 
 const PRODI_OPTIONS = [
@@ -107,7 +110,11 @@ const PRODI_OPTIONS = [
 ];
 
 const feedbackSchema = z.object({
-  name: z.string().trim().max(100, "Nama maksimal 100 karakter").optional(),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Nama wajib diisi (minimal 2 karakter)")
+    .max(100, "Nama maksimal 100 karakter"),
   prodi: z
     .string()
     .trim()
@@ -123,6 +130,10 @@ interface AnalysisResult extends SentimentAnalysisResult {}
 
 const Feedback = () => {
   const [name, setName] = useState("");
+  // Default anonim: identitas pengirim tidak disimpan kecuali responden memilih menampilkan nama
+  const [isAnonymous, setIsAnonymous] = useState(true);
+  const [submittedAsAnonymous, setSubmittedAsAnonymous] = useState(true);
+  const [submittedName, setSubmittedName] = useState("");
   const [prodi, setProdi] = useState("");
   const [comment, setComment] = useState("");
   const [loading, setLoading] = useState(false);
@@ -131,6 +142,11 @@ const Feedback = () => {
   const [isAdmin, setIsAdmin] = useState(false);
   const [importing, setImporting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Deteksi & blokir kata tidak sopan, kasar, atau jorok secara real-time
+  const nameProfanity = useMemo(() => detectProfanity(name), [name]);
+  const commentProfanity = useMemo(() => detectProfanity(comment), [comment]);
+  const isBlockedByProfanity = nameProfanity.hasProfanity || commentProfanity.hasProfanity;
 
   useEffect(() => {
     const checkAdmin = async () => {
@@ -246,6 +262,7 @@ const Feedback = () => {
             const name = r.name ? String(r.name).trim() || null : null;
 
             if (!prodi || prodi.length < 2 || !comment || comment.length < 5) continue;
+            if (detectProfanity(name).hasProfanity || detectProfanity(comment).hasProfanity) continue;
 
             let sentiment: Sentiment | undefined =
               r.sentiment && VALID_SENTIMENTS.includes(r.sentiment)
@@ -289,13 +306,28 @@ const Feedback = () => {
     e.preventDefault();
     setErrors({});
 
-    const parsed = feedbackSchema.safeParse({ name, prodi, comment });
+    const cleanName = name.trim();
+
+    const parsed = feedbackSchema.safeParse({ name: cleanName, prodi, comment });
+    const fieldErrors: Record<string, string> = {};
     if (!parsed.success) {
-      const fieldErrors: Record<string, string> = {};
       parsed.error.issues.forEach((issue) => {
         if (issue.path[0]) fieldErrors[String(issue.path[0])] = issue.message;
       });
+    }
+
+    if (nameProfanity.hasProfanity) {
+      fieldErrors.name = nameProfanity.message;
+    }
+    if (commentProfanity.hasProfanity) {
+      fieldErrors.comment = commentProfanity.message;
+    }
+
+    if (Object.keys(fieldErrors).length > 0) {
       setErrors(fieldErrors);
+      if (nameProfanity.hasProfanity || commentProfanity.hasProfanity) {
+        toast.error("Pengiriman ditolak: mohon hapus kata tidak sopan, kasar, atau jorok terlebih dahulu.");
+      }
       return;
     }
 
@@ -304,13 +336,16 @@ const Feedback = () => {
       const aiResult = await analyzeSentimentWithGemini(comment);
 
       await submitFeedbackWithSync({
-        name: name || null,
+        name: cleanName,
+        is_anonymous: isAnonymous,
         prodi,
         comment,
         sentiment: aiResult.sentiment,
         confidence: aiResult.confidence,
       });
 
+      setSubmittedAsAnonymous(isAnonymous);
+      setSubmittedName(cleanName);
       setResult(aiResult);
       toast.success("Feedback Anda berhasil dikirim dan tersimpan di database MySQL.");
     } catch (err) {
@@ -323,6 +358,7 @@ const Feedback = () => {
 
   const reset = () => {
     setName("");
+    setIsAnonymous(true);
     setProdi("");
     setComment("");
     setResult(null);
@@ -388,18 +424,93 @@ const Feedback = () => {
         {!result ? (
           <Card className="p-6 md:p-8 shadow-card">
             <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="space-y-2">
-                <Label htmlFor="name">
-                  Nama <span className="text-muted-foreground font-normal">(opsional)</span>
-                </Label>
-                <Input
-                  id="name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Contoh: Muhammad Rizky"
-                  maxLength={100}
-                />
-                {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  <Label htmlFor="name">
+                    Nama Lengkap <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Contoh: Muhammad Rizky"
+                    maxLength={100}
+                    autoComplete="name"
+                    className={errors.name || nameProfanity.hasProfanity ? "border-destructive focus-visible:ring-destructive" : ""}
+                  />
+                  {nameProfanity.hasProfanity ? (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-md border border-destructive/60 bg-destructive/15 px-3 py-2 text-xs text-destructive"
+                    >
+                      <Ban className="h-4 w-4 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-semibold">Nama Diblokir</p>
+                        <p>{nameProfanity.message}</p>
+                      </div>
+                    </div>
+                  ) : (
+                    errors.name && <p className="text-xs text-destructive">{errors.name}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <Label id="identity-label" className="text-xs text-muted-foreground">
+                    Mode Tampilan Nama di Halaman Publik
+                  </Label>
+                  <RadioGroup
+                    aria-labelledby="identity-label"
+                    value={isAnonymous ? "anonim" : "nama"}
+                    onValueChange={(val) => setIsAnonymous(val === "anonim")}
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                  >
+                    <Label
+                      htmlFor="identity-anonim"
+                      className={`flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition-colors font-normal ${
+                        isAnonymous ? "border-primary bg-primary/10" : "border-border bg-background/30 hover:bg-background/50"
+                      }`}
+                    >
+                      <RadioGroupItem value="anonim" id="identity-anonim" className="mt-0.5" />
+                      <span className="space-y-0.5">
+                        <span className="flex items-center gap-1.5 text-sm font-semibold">
+                          <VenetianMask className="h-4 w-4 text-primary" /> Anonim
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          Huruf tengah disamarkan dengan &quot;*&quot; (Admin tetap melihat nama lengkap).
+                        </span>
+                      </span>
+                    </Label>
+                    <Label
+                      htmlFor="identity-nama"
+                      className={`flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition-colors font-normal ${
+                        !isAnonymous ? "border-primary bg-primary/10" : "border-border bg-background/30 hover:bg-background/50"
+                      }`}
+                    >
+                      <RadioGroupItem value="nama" id="identity-nama" className="mt-0.5" />
+                      <span className="space-y-0.5">
+                        <span className="flex items-center gap-1.5 text-sm font-semibold">
+                          <UserRound className="h-4 w-4 text-primary" /> Tidak Anonim
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          Nama lengkap tampil utuh pada halaman evaluasi publik.
+                        </span>
+                      </span>
+                    </Label>
+                  </RadioGroup>
+
+                  <p className="text-xs text-muted-foreground pt-0.5">
+                    Tampil di publik sebagai:{" "}
+                    <span className="font-semibold text-foreground">
+                      {name.trim()
+                        ? isAnonymous
+                          ? maskAnonymousName(name)
+                          : name.trim()
+                        : isAnonymous
+                        ? "M******d R***y"
+                        : "Muhammad Rizky"}
+                    </span>
+                  </p>
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -440,20 +551,50 @@ const Feedback = () => {
                   rows={6}
                   maxLength={1000}
                   required
+                  className={errors.comment || commentProfanity.hasProfanity ? "border-destructive focus-visible:ring-destructive" : ""}
                 />
+                {commentProfanity.hasProfanity && (
+                  <div
+                    role="alert"
+                    id="profanity-warning"
+                    className="flex items-start gap-2.5 rounded-lg border border-destructive/60 bg-destructive/15 p-3 text-xs text-destructive animate-fade-in"
+                  >
+                    <Ban className="h-4 w-4 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="font-semibold">Komentar Diblokir Otomatis</p>
+                      <p>{commentProfanity.message}</p>
+                    </div>
+                  </div>
+                )}
                 <div className="flex justify-between text-xs text-muted-foreground">
                   <span>
-                    {errors.comment && <span className="text-destructive">{errors.comment}</span>}
+                    {!commentProfanity.hasProfanity && errors.comment && (
+                      <span className="text-destructive">{errors.comment}</span>
+                    )}
                   </span>
                   <span>{comment.length}/1000</span>
                 </div>
               </div>
 
-              <Button type="submit" className="w-full shadow-elegant gap-2" size="lg" disabled={loading} id="btn-submit-feedback">
+              <Button
+                type="submit"
+                variant={isBlockedByProfanity ? "destructive" : "default"}
+                className={`w-full shadow-elegant gap-2 ${
+                  isBlockedByProfanity ? "disabled:opacity-95 cursor-not-allowed" : ""
+                }`}
+                size="lg"
+                disabled={loading || isBlockedByProfanity}
+                id="btn-submit-feedback"
+              >
                 {loading ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
                     Memproses ulasan...
+                  </>
+                ) : isBlockedByProfanity ? (
+                  <>
+                    <Ban className="h-4 w-4" />
+                    Diblokir — Hapus Kata Tidak Pantas
                   </>
                 ) : (
                   <>
@@ -477,6 +618,23 @@ const Feedback = () => {
             </div>
 
             <div className="bg-muted/40 rounded-lg p-5 mb-6 space-y-4 border">
+              <div>
+                <p className="text-xs uppercase tracking-wide text-muted-foreground font-semibold mb-1">
+                  Dikirim Sebagai
+                </p>
+                <p className="text-sm font-medium flex items-center gap-1.5">
+                  {submittedAsAnonymous ? (
+                    <>
+                      <VenetianMask className="h-4 w-4 text-primary" /> {maskAnonymousName(submittedName)}
+                      <span className="text-xs font-normal text-muted-foreground">(Anonim di publik)</span>
+                    </>
+                  ) : (
+                    <>
+                      <UserRound className="h-4 w-4 text-primary" /> {submittedName}
+                    </>
+                  )}
+                </p>
+              </div>
               <div>
                 <p className="text-xs uppercase tracking-wide text-muted-foreground font-semibold mb-2">
                   Hasil Klasifikasi Sentimen

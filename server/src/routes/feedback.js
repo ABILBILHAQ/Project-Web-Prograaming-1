@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import crypto from "crypto";
 import { getDbPool } from "../db.js";
+import { detectProfanity } from "../lib/profanity.js";
 
 const router = Router();
 
@@ -9,10 +10,16 @@ const SENTIMENTS = ["positive", "negative", "neutral"];
 
 const CreateSchema = z.object({
   name: z.string().trim().max(100).optional().nullable(),
+  is_anonymous: z.coerce.boolean().optional().default(false),
   prodi: z.string().trim().min(2).max(100),
   comment: z.string().trim().min(5).max(2000),
   sentiment: z.enum(SENTIMENTS),
   confidence: z.coerce.number().min(0).max(1).optional().default(0.85),
+});
+
+const normalizeFeedbackRow = (row) => ({
+  ...row,
+  is_anonymous: Boolean(row.is_anonymous),
 });
 
 const UpdateSchema = CreateSchema.partial();
@@ -96,7 +103,7 @@ router.get("/", async (req, res, next) => {
     const sortDir = q.order === "asc" ? "ASC" : "DESC";
 
     const querySql = `
-      SELECT id, name, prodi, comment, sentiment, CAST(confidence AS DOUBLE) as confidence, created_at
+      SELECT id, name, is_anonymous, prodi, comment, sentiment, CAST(confidence AS DOUBLE) as confidence, created_at
       FROM feedback 
       ${whereSql}
       ORDER BY ${sortCol} ${sortDir}
@@ -106,7 +113,7 @@ router.get("/", async (req, res, next) => {
     const [rows] = await pool.query(querySql, [...params, q.limit, offset]);
 
     res.json({
-      data: rows,
+      data: rows.map(normalizeFeedbackRow),
       pagination: {
         page: q.page,
         limit: q.limit,
@@ -127,13 +134,13 @@ router.get("/:id", async (req, res, next) => {
   try {
     const pool = await getDbPool();
     const [rows] = await pool.query(
-      "SELECT id, name, prodi, comment, sentiment, CAST(confidence AS DOUBLE) as confidence, created_at FROM feedback WHERE id = ?",
+      "SELECT id, name, is_anonymous, prodi, comment, sentiment, CAST(confidence AS DOUBLE) as confidence, created_at FROM feedback WHERE id = ?",
       [req.params.id]
     );
     if (!rows.length) {
       return res.status(404).json({ error: "Feedback tidak ditemukan" });
     }
-    res.json({ data: rows[0] });
+    res.json({ data: normalizeFeedbackRow(rows[0]) });
   } catch (err) {
     next(err);
   }
@@ -143,24 +150,33 @@ router.get("/:id", async (req, res, next) => {
 router.post("/", async (req, res, next) => {
   try {
     const body = CreateSchema.parse(req.body);
+    const nameCheck = detectProfanity(body.name);
+    const commentCheck = detectProfanity(body.comment);
+    if (nameCheck.hasProfanity || commentCheck.hasProfanity) {
+      return res.status(400).json({
+        error: commentCheck.message || nameCheck.message,
+        categories: Array.from(new Set([...nameCheck.categories, ...commentCheck.categories])),
+      });
+    }
     const pool = await getDbPool();
 
     const id = `fb-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
     const name = body.name || null;
+    const isAnon = body.is_anonymous ? 1 : 0;
     const confidence = body.confidence ?? 0.85;
 
     await pool.query(
-      `INSERT INTO feedback (id, name, prodi, comment, sentiment, confidence, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, NOW())`,
-      [id, name, body.prodi, body.comment, body.sentiment, confidence]
+      `INSERT INTO feedback (id, name, is_anonymous, prodi, comment, sentiment, confidence, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, NOW())`,
+      [id, name, isAnon, body.prodi, body.comment, body.sentiment, confidence]
     );
 
     const [created] = await pool.query(
-      "SELECT id, name, prodi, comment, sentiment, CAST(confidence AS DOUBLE) as confidence, created_at FROM feedback WHERE id = ?",
+      "SELECT id, name, is_anonymous, prodi, comment, sentiment, CAST(confidence AS DOUBLE) as confidence, created_at FROM feedback WHERE id = ?",
       [id]
     );
 
-    res.status(201).json({ data: created[0] });
+    res.status(201).json({ data: normalizeFeedbackRow(created[0]) });
   } catch (err) {
     if (err instanceof z.ZodError) {
       return res.status(400).json({ error: "Data masukan tidak valid", details: err.flatten() });
@@ -184,14 +200,22 @@ router.post("/bulk", async (req, res, next) => {
       const item = rawItems[i];
       const parsed = CreateSchema.safeParse(item);
       if (parsed.success) {
+        if (
+          detectProfanity(parsed.data.name).hasProfanity ||
+          detectProfanity(parsed.data.comment).hasProfanity
+        ) {
+          continue;
+        }
         const id = `bulk-${Date.now()}-${i}-${crypto.randomBytes(3).toString("hex")}`;
         validRows.push([
           id,
           parsed.data.name || null,
+          parsed.data.is_anonymous ? 1 : 0,
           parsed.data.prodi,
           parsed.data.comment,
           parsed.data.sentiment,
           parsed.data.confidence,
+          new Date(),
         ]);
       }
     }
@@ -201,7 +225,7 @@ router.post("/bulk", async (req, res, next) => {
     }
 
     await pool.query(
-      `INSERT INTO feedback (id, name, prodi, comment, sentiment, confidence, created_at)
+      `INSERT INTO feedback (id, name, is_anonymous, prodi, comment, sentiment, confidence, created_at)
        VALUES ?`,
       [validRows]
     );
@@ -223,6 +247,13 @@ router.put("/:id", async (req, res, next) => {
     if (Object.keys(body).length === 0) {
       return res.status(400).json({ error: "Harus ada minimal satu field untuk diperbarui" });
     }
+    const nameCheck = detectProfanity(body.name);
+    const commentCheck = detectProfanity(body.comment);
+    if (nameCheck.hasProfanity || commentCheck.hasProfanity) {
+      return res.status(400).json({
+        error: commentCheck.message || nameCheck.message,
+      });
+    }
 
     const pool = await getDbPool();
     const updates = [];
@@ -231,6 +262,10 @@ router.put("/:id", async (req, res, next) => {
     if (body.name !== undefined) {
       updates.push("name = ?");
       params.push(body.name);
+    }
+    if (body.is_anonymous !== undefined) {
+      updates.push("is_anonymous = ?");
+      params.push(body.is_anonymous ? 1 : 0);
     }
     if (body.prodi !== undefined) {
       updates.push("prodi = ?");
@@ -261,11 +296,11 @@ router.put("/:id", async (req, res, next) => {
     }
 
     const [updated] = await pool.query(
-      "SELECT id, name, prodi, comment, sentiment, CAST(confidence AS DOUBLE) as confidence, created_at FROM feedback WHERE id = ?",
+      "SELECT id, name, is_anonymous, prodi, comment, sentiment, CAST(confidence AS DOUBLE) as confidence, created_at FROM feedback WHERE id = ?",
       [req.params.id]
     );
 
-    res.json({ data: updated[0] });
+    res.json({ data: normalizeFeedbackRow(updated[0]) });
   } catch (err) {
     if (err instanceof z.ZodError) {
       return res.status(400).json({ error: "Data update tidak valid", details: err.flatten() });

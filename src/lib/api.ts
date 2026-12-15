@@ -109,6 +109,7 @@ export async function fetchFeedbacksApi(params?: FeedbackQueryParams): Promise<F
  */
 export async function createFeedbackApi(data: {
   name?: string | null;
+  is_anonymous?: boolean;
   prodi: string;
   comment: string;
   sentiment: Sentiment;
@@ -141,6 +142,7 @@ export async function createFeedbackApi(data: {
  */
 export async function bulkCreateFeedbackApi(items: Array<{
   name?: string | null;
+  is_anonymous?: boolean;
   prodi: string;
   comment: string;
   sentiment: Sentiment;
@@ -174,6 +176,7 @@ export async function updateFeedbackApi(
   id: string,
   data: Partial<{
     name?: string | null;
+    is_anonymous?: boolean;
     prodi: string;
     comment: string;
     sentiment: Sentiment;

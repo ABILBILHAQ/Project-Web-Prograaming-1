@@ -1,4 +1,5 @@
 import type { Sentiment } from "./gemini";
+import { detectProfanity } from "./profanity";
 import {
   fetchFeedbacksApi,
   createFeedbackApi,
@@ -10,11 +11,43 @@ import {
 export interface FeedbackRow {
   id: string;
   name: string | null;
+  is_anonymous?: boolean;
   prodi: string;
   comment: string;
   sentiment: Sentiment;
   confidence: number;
   created_at: string;
+}
+
+/**
+ * Menyamarkan nama untuk tampilan publik saat mode Anonim dipilih:
+ * huruf pertama ditampilkan, huruf tengah diganti "*", dan huruf terakhir ditampilkan.
+ * Contoh: "Rizky" -> "R***y", "Muhammad Rizky" -> "M******d R***y"
+ */
+export function maskAnonymousName(name: string | null | undefined): string {
+  if (!name || !name.trim()) return "Anonim";
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((word) => {
+      const chars = Array.from(word);
+      if (chars.length === 1) return `${chars[0]}*`;
+      if (chars.length === 2) return `${chars[0]}*${chars[1]}`;
+      return `${chars[0]}${"*".repeat(chars.length - 2)}${chars[chars.length - 1]}`;
+    })
+    .join(" ");
+}
+
+/**
+ * Format nama pengirim untuk tampilan publik (Dashboard):
+ * - Jika is_anonymous === true: tampilkan nama tersamar (mis. "M******d R***y")
+ * - Jika is_anonymous === false: tampilkan nama asli
+ */
+export function formatPublicFeedbackName(
+  row: Pick<FeedbackRow, "name" | "is_anonymous">
+): string {
+  if (!row.name || !row.name.trim()) return "Anonim";
+  return row.is_anonymous ? maskAnonymousName(row.name) : row.name;
 }
 
 const STORAGE_KEY = "pkkmb_feedback_data";
@@ -60,7 +93,8 @@ const INITIAL_FEEDBACKS: FeedbackRow[] = [
   },
   {
     id: "f1a2b3c4-0005-4000-8000-000000000005",
-    name: null,
+    name: "Nadia Kusuma",
+    is_anonymous: true,
     prodi: "Ilmu Komunikasi",
     comment: "Penugasan resume materi PKKMB agak terlalu banyak dalam tenggat waktu yang sempit, mahasiswa baru jadi kurang tidur.",
     sentiment: "negative",
@@ -105,7 +139,8 @@ const INITIAL_FEEDBACKS: FeedbackRow[] = [
   },
   {
     id: "f1a2b3c4-0010-4000-8000-000000000010",
-    name: null,
+    name: "Reza Mahendra",
+    is_anonymous: true,
     prodi: "Psikologi",
     comment: "Rundown acara sering molor dari jadwal yang dibagikan sebelumnya, mohon manajemen waktu diperbaiki untuk sesi berikutnya.",
     sentiment: "negative",
@@ -167,10 +202,16 @@ export function saveStoredFeedbacks(feedbacks: FeedbackRow[]): void {
 export function addStoredFeedback(
   data: Omit<FeedbackRow, "id" | "created_at">
 ): FeedbackRow {
+  const nameCheck = detectProfanity(data.name);
+  const commentCheck = detectProfanity(data.comment);
+  if (nameCheck.hasProfanity || commentCheck.hasProfanity) {
+    throw new Error(commentCheck.message || nameCheck.message);
+  }
   const current = getStoredFeedbacks();
   const newRow: FeedbackRow = {
     id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
     name: data.name ? data.name.trim() : null,
+    is_anonymous: Boolean(data.is_anonymous),
     prodi: data.prodi.trim(),
     comment: data.comment.trim(),
     sentiment: data.sentiment,
@@ -190,6 +231,7 @@ export function addBatchStoredFeedbacks(
   const created: FeedbackRow[] = items.map((item, idx) => ({
     id: `bulk-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
     name: item.name ? item.name.trim() : null,
+    is_anonymous: Boolean(item.is_anonymous),
     prodi: item.prodi.trim(),
     comment: item.comment.trim(),
     sentiment: item.sentiment,

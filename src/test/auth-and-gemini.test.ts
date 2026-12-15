@@ -7,11 +7,14 @@ import {
   addStoredFeedback,
   deleteStoredFeedback,
   deleteAllStoredFeedbacks,
+  maskAnonymousName,
+  formatPublicFeedbackName,
 } from "@/lib/feedbackStore";
 import {
   analyzeSentimentLocally,
   generateRecommendationWithGemini,
 } from "@/lib/gemini";
+import { detectProfanity } from "@/lib/profanity";
 
 describe("Feedback Store & Admin Auth", () => {
   beforeEach(() => {
@@ -53,6 +56,39 @@ describe("Feedback Store & Admin Auth", () => {
 
     deleteAllStoredFeedbacks();
     expect(getStoredFeedbacks().length).toBeGreaterThan(0); // auto re-seeds if empty
+  });
+
+  it("should mask middle letters with '*' for public anonymous display while keeping full name for admin", () => {
+    expect(maskAnonymousName("Rizky")).toBe("R***y");
+    expect(maskAnonymousName("Budi")).toBe("B**i");
+    expect(maskAnonymousName("Adi")).toBe("A*i");
+    expect(maskAnonymousName("Al")).toBe("A*l");
+    expect(maskAnonymousName("Muhammad Rizky")).toBe("M******d R***y");
+
+    const anonRow = addStoredFeedback({
+      name: "Muhammad Rizky",
+      is_anonymous: true,
+      prodi: "Teknik Informatika",
+      comment: "Acaranya seru banget!",
+      sentiment: "positive",
+      confidence: 0.94,
+    });
+
+    // Di publik (Dashboard): huruf tengah disamarkan dengan "*"
+    expect(formatPublicFeedbackName(anonRow)).toBe("M******d R***y");
+    // Di Admin: nama lengkap asli tetap utuh (tidak anonim)
+    expect(anonRow.name).toBe("Muhammad Rizky");
+
+    const publicRow = addStoredFeedback({
+      name: "Aisyah Putri",
+      is_anonymous: false,
+      prodi: "Sistem Informasi",
+      comment: "Sangat bermanfaat!",
+      sentiment: "positive",
+      confidence: 0.91,
+    });
+    expect(formatPublicFeedbackName(publicRow)).toBe("Aisyah Putri");
+    expect(publicRow.name).toBe("Aisyah Putri");
   });
 });
 
@@ -199,5 +235,70 @@ describe("Gemini & Sentiment Analysis Service", () => {
 
     expect(res.text).toContain("RINGKASAN");
     expect(res.text).toContain("REKOMENDASI");
+  });
+});
+
+describe("Profanity, Impoliteness & Vulgarity Detector", () => {
+  it("should detect rude/swearing words (kata kasar) including abbreviations and regional/English curses", () => {
+    const r1 = detectProfanity("Panitianya anjing bgst jancok!");
+    expect(r1.hasProfanity).toBe(true);
+    expect(r1.categories).toContain("kasar");
+
+    const r2 = detectProfanity("What the fuck acara apaan ini pantek");
+    expect(r2.hasProfanity).toBe(true);
+    expect(r2.categories).toContain("kasar");
+  });
+
+  it("should detect impolite personal insults (kata tidak sopan)", () => {
+    const r1 = detectProfanity("Pematerinya goblok dan tolol banyak bacot");
+    expect(r1.hasProfanity).toBe(true);
+    expect(r1.categories).toContain("tidak_sopan");
+
+    const r2 = detectProfanity("Dasar otak udang dan panitia sampah");
+    expect(r2.hasProfanity).toBe(true);
+    expect(r2.categories).toContain("tidak_sopan");
+  });
+
+  it("should detect vulgar/dirty words (kata jorok)", () => {
+    const r = detectProfanity("Komentar jorok kontol memek ngentot tai");
+    expect(r.hasProfanity).toBe(true);
+    expect(r.categories).toContain("jorok");
+    // Pesan peringatan menyamarkan kata kotor dengan bintang
+    expect(r.message).toContain("k****l");
+  });
+
+  it("should detect obfuscated profanity (leetspeak, elongation, dots/dashes)", () => {
+    expect(detectProfanity("Dasar 4nj1ng dan g0bl0k").hasProfanity).toBe(true);
+    expect(detectProfanity("Acaranya anjiiiing b4ngsaattt").hasProfanity).toBe(true);
+    expect(detectProfanity("Komentar a.n.j.i.n.g dan k-o-n-t-o-l").hasProfanity).toBe(true);
+    expect(detectProfanity("Woi @su anj!ng").hasProfanity).toBe(true);
+  });
+
+  it("should NOT block polite constructive campus criticism or safe words with similar substrings", () => {
+    expect(detectProfanity("Banyak sampah berserakan di lantai aula dan toilet kotor.").hasProfanity).toBe(false);
+    expect(detectProfanity("Tim medis dan K3 PKKMB sangat sigap membantu mahasiswa!").hasProfanity).toBe(false);
+    expect(detectProfanity("Acaranya keren gila! Analisis materinya sangat detail dan santai.").hasProfanity).toBe(false);
+    expect(detectProfanity("Mohon tindak tegas apabila ada pelecehan verbal atau perpeloncoan.").hasProfanity).toBe(false);
+    expect(detectProfanity("Rundown acara molor dan ruangan terasa panas.").hasProfanity).toBe(false);
+  });
+
+  it("should detect suffixed bad words (-nya, -mu, -lu, -lo, ke-...-an) and hard-block addStoredFeedback", () => {
+    expect(detectProfanity("Gobloknya minta ampun").hasProfanity).toBe(true);
+    expect(detectProfanity("Bacotmu berisik anjinglu").hasProfanity).toBe(true);
+    expect(detectProfanity("Ketololan yang berulang").hasProfanity).toBe(true);
+    // Kosakata baru dari server/src/lib/profanity.js (single source of truth)
+    expect(detectProfanity("Dasar tulul").hasProfanity).toBe(true);
+    expect(detectProfanity("Panitia tlll").hasProfanity).toBe(true);
+    expect(detectProfanity("Acaranya tlul").hasProfanity).toBe(true);
+
+    expect(() =>
+      addStoredFeedback({
+        name: "Budi",
+        prodi: "Teknik Informatika",
+        comment: "Acaranya anjing bangsat",
+        sentiment: "negative",
+        confidence: 0.9,
+      })
+    ).toThrow(/Diblokir/i);
   });
 });

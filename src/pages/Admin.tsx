@@ -189,7 +189,7 @@ const Admin = () => {
     const header = ["Nama", "Prodi", "Komentar", "Sentimen", "Confidence", "Tanggal"];
     const escape = (s: string) => `"${String(s).replace(/"/g, '""')}"`;
     const rows = filtered.map((f) => [
-      escape(f.name || ""),
+      escape(f.name || "Anonim"),
       escape(f.prodi),
       escape(f.comment),
       escape(f.sentiment),

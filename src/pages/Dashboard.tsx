@@ -18,19 +18,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Layout } from "@/components/Layout";
 import { SentimentBadge, type Sentiment } from "@/components/SentimentBadge";
 import { supabase, isSupabaseConfigured } from "@/integrations/supabase/client";
-import { getStoredFeedbacks, syncFeedbacksFromBackend } from "@/lib/feedbackStore";
+import {
+  getStoredFeedbacks,
+  syncFeedbacksFromBackend,
+  formatPublicFeedbackName,
+  type FeedbackRow,
+} from "@/lib/feedbackStore";
 import { formatDistanceToNow } from "date-fns";
 import { id as localeId } from "date-fns/locale";
-
-interface FeedbackRow {
-  id: string;
-  name: string | null;
-  prodi: string;
-  comment: string;
-  sentiment: Sentiment;
-  confidence: number;
-  created_at: string;
-}
 
 const SENTIMENT_COLORS = {
   positive: "hsl(var(--sentiment-positive))",
@@ -270,7 +265,7 @@ const Dashboard = () => {
                     <div className="flex flex-wrap items-center gap-2 mb-2">
                       <SentimentBadge sentiment={f.sentiment} />
                       <span className="text-sm font-medium">
-                        {f.name || "Anonim"}
+                        {formatPublicFeedbackName(f)}
                       </span>
                       <span className="text-xs text-muted-foreground">·</span>
                       <span className="text-xs text-muted-foreground">{f.prodi}</span>
