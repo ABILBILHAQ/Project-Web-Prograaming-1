@@ -7,8 +7,8 @@
  */
 
 export const KATA_KASAR = [
-  "anjing", "anjg", "ajg", "anying", "anjying", "njing", "njink", "anjink", "anjrit", "anjrot", "anjir", "anjirr",
-  "babi", "babik", "celeng", "bagong", "monyet", "kunyuk",
+  "anjing", "anj", "anjg", "ajg", "anying", "anjying", "njing", "njink", "anjink", "anjrit", "anjrot", "anjir", "anjirr",
+  "babi", "babik", "celeng", "bagong", "monyet", "kunyuk", "anjay",
   "bangsat", "bngst", "bgst", "bangsad",
   "bajingan", "bjngn", "bajindul",
   "brengsek", "brngsk", "berengsek",
@@ -30,8 +30,8 @@ export const KATA_KASAR = [
 export const KATA_TIDAK_SOPAN = [
   "goblok", "gblk", "gubluk", "goblug", "kegoblokan",
   "tulul", "tlll", "tll", "tlul", "tlol", "tolol", "ketololan",
-  "bego", "begok", "bgo", "bgu",
-  "bodoh", "bdoh", "bdh", "kebodohan",
+  "bego", "begok", "bgo", "bgu", "konyol", "konyolnya",
+  "bodoh", "bdoh", "bdh", "kebodohan", "bonga",
   "dongo", "dongok", "dng", "idiot", "dungu", "pandir", "oon", "bloon", "pekok",
   "sinting", "sableng", "sarap", "gendeng",
   "bacot", "bacod", "bcd", "nyocot", "cocot", "cocotmu",
@@ -41,7 +41,7 @@ export const KATA_TIDAK_SOPAN = [
 ];
 
 export const KATA_JOROK = [
-  "kontol", "kntl", "kntol", "konthol",
+  "kontol", "kntl", "kntol", "konthol", "kondol",
   "memek", "mmk", "mmek", "pepek", "ppk", "ppek", "tempik", "tempek", "turuk", "nonok",
   "titit", "titid", "tytyd", "itil", "klitoris", "jembut", "jmbt", "jembod",
   "peler", "pler", "pelir", "peli", "pentil", "toket", "tetek", "nenen",
@@ -54,7 +54,7 @@ export const KATA_JOROK = [
   "lonte", "pelacur", "jablay", "perek", "lacur", "psk", "mucikari", "germo",
   "tai", "taik", "tahi", "taek", "berak", "mencret", "ngising", "modol", "eek",
   "dick", "cock", "penis", "vagina", "pussy", "boobs", "tits", "tiddies", "cum", "cumshot", "jizz", "fap",
-  "nude", "nudes", "slut", "whore", "nsfw",
+  "nude", "nudes", "slut", "whore", "nsfw", "kentu", "kenta", "kenta kentu",
 ];
 
 export const FRASA_TERLARANG = [
