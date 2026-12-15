@@ -31,7 +31,7 @@ export const KATA_TIDAK_SOPAN = [
   "goblok", "gblk", "gubluk", "goblug", "kegoblokan",
   "tulul", "tlll", "tll", "tlul", "tlol", "tolol", "ketololan",
   "bego", "begok", "bgo", "bgu", "konyol", "konyolnya",
-  "bodoh", "bdoh", "bdh", "kebodohan", "bonga",
+  "bodoh", "bdoh", "bdh", "kebodohan", "bonga", "bongak",
   "dongo", "dongok", "dng", "idiot", "dungu", "pandir", "oon", "bloon", "pekok",
   "sinting", "sableng", "sarap", "gendeng",
   "bacot", "bacod", "bcd", "nyocot", "cocot", "cocotmu",
