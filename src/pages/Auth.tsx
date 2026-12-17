@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Layout } from "@/components/Layout";
-import { supabase } from "@/integrations/supabase/client";
 import { getAdminSession, setAdminSession } from "@/lib/feedbackStore";
 import { loginAdminApi } from "@/lib/api";
 import { toast } from "sonner";
@@ -30,11 +29,7 @@ const Auth = () => {
   useEffect(() => {
     if (getAdminSession()) {
       navigate("/admin");
-      return;
     }
-    supabase.auth.getSession().then(({ data }) => {
-      if (data?.session) navigate("/admin");
-    }).catch(() => {});
   }, [navigate]);
 
   const handleSignIn = async (e: React.FormEvent) => {

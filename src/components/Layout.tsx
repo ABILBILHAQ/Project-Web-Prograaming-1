@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { BarChart3, MessageSquarePlus, Shield, LogOut } from "lucide-react";
 import { SchoolIcon, MenuIcon } from "@/components/SchoolIcon";
 import { cn } from "@/lib/utils";
-import { supabase } from "@/integrations/supabase/client";
 import { getAdminSession, clearAdminSession } from "@/lib/feedbackStore";
 import { preloadRoute } from "@/lib/preload";
 import { Button } from "@/components/ui/button";
@@ -43,45 +42,25 @@ export const Layout = ({ children }: LayoutProps) => {
 
   useEffect(() => {
     const checkAuth = () => {
-      const local = getAdminSession();
-      if (local) {
-        setIsLoggedIn(true);
-        return;
-      }
-      supabase.auth.getSession().then(({ data }) => {
-        setIsLoggedIn(!!data?.session);
-      }).catch(() => { });
+      setIsLoggedIn(!!getAdminSession());
     };
 
     checkAuth();
 
     const handleAuthChange = (e: Event) => {
       const custom = e as CustomEvent;
-      if (custom.detail) {
-        setIsLoggedIn(true);
-      } else {
-        checkAuth();
-      }
+      setIsLoggedIn(Boolean(custom.detail ?? getAdminSession()));
     };
 
     window.addEventListener("pkkmb-auth-change", handleAuthChange);
-    const { data: sub } = supabase.auth.onAuthStateChange((_evt, session) => {
-      if (session) setIsLoggedIn(true);
-      else checkAuth();
-    });
-
     return () => {
       window.removeEventListener("pkkmb-auth-change", handleAuthChange);
-      sub.subscription.unsubscribe();
     };
   }, []);
 
-  const handleLogout = async () => {
+  const handleLogout = () => {
     setMobileMenuOpen(false);
     clearAdminSession();
-    try {
-      await supabase.auth.signOut();
-    } catch { }
     setIsLoggedIn(false);
     navigate("/");
   };

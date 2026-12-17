@@ -31,7 +31,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Layout } from "@/components/Layout";
 import { SentimentBadge, type Sentiment } from "@/components/SentimentBadge";
-import { supabase } from "@/integrations/supabase/client";
 import {
   getStoredFeedbacks,
   deleteStoredFeedback,
@@ -78,34 +77,13 @@ const Admin = () => {
   const [showGeneratedDialog, setShowGeneratedDialog] = useState(false);
 
   useEffect(() => {
-    const init = async () => {
-      // 1. Cek sesi admin lokal
+    const init = () => {
       const localSession = getAdminSession();
       if (localSession && localSession.role === "admin") {
         setIsAdmin(true);
         setAuthChecked(true);
         load();
         return;
-      }
-
-      // 2. Fallback cek sesi Supabase
-      try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        if (sessionData?.session) {
-          const { data: roleData } = await supabase
-            .from("user_roles")
-            .select("role")
-            .eq("user_id", sessionData.session.user.id);
-          const admin = (roleData || []).some((r) => r.role === "admin");
-          if (admin) {
-            setIsAdmin(true);
-            setAuthChecked(true);
-            load();
-            return;
-          }
-        }
-      } catch (err) {
-        console.warn("Supabase auth check failed:", err);
       }
 
       setIsAdmin(false);
@@ -118,15 +96,15 @@ const Admin = () => {
     const handleFeedbackChange = () => {
       load();
     };
+    const handleAuthChange = () => {
+      if (!getAdminSession()) navigate("/auth");
+    };
     window.addEventListener("pkkmb-feedback-change", handleFeedbackChange);
-
-    const { data: sub } = supabase.auth.onAuthStateChange((_evt, session) => {
-      if (!session && !getAdminSession()) navigate("/auth");
-    });
+    window.addEventListener("pkkmb-auth-change", handleAuthChange);
 
     return () => {
       window.removeEventListener("pkkmb-feedback-change", handleFeedbackChange);
-      sub.subscription.unsubscribe();
+      window.removeEventListener("pkkmb-auth-change", handleAuthChange);
     };
   }, [navigate]);
 

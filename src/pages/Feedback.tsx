@@ -19,7 +19,6 @@ import {
 import { Card } from "@/components/ui/card";
 import { Layout } from "@/components/Layout";
 import { SentimentBadge, type Sentiment } from "@/components/SentimentBadge";
-import { supabase } from "@/integrations/supabase/client";
 import {
   analyzeSentimentWithGemini,
   type SentimentAnalysisResult,
@@ -149,23 +148,14 @@ const Feedback = () => {
   const isBlockedByProfanity = nameProfanity.hasProfanity || commentProfanity.hasProfanity;
 
   useEffect(() => {
-    const checkAdmin = async () => {
-      const localAdmin = getAdminSession();
-      if (localAdmin) {
-        setIsAdmin(true);
-        return;
-      }
-      try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        if (!sessionData?.session) return;
-        const { data: roleData } = await supabase
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", sessionData.session.user.id);
-        setIsAdmin((roleData || []).some((r) => r.role === "admin"));
-      } catch {}
+    const checkAdmin = () => {
+      setIsAdmin(!!getAdminSession());
     };
     checkAdmin();
+    window.addEventListener("pkkmb-auth-change", checkAdmin);
+    return () => {
+      window.removeEventListener("pkkmb-auth-change", checkAdmin);
+    };
   }, []);
 
   const parseCSV = (text: string): Record<string, string>[] => {
