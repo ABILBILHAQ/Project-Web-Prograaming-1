@@ -144,7 +144,7 @@ const Admin = () => {
       if (fresh && fresh.length > 0) {
         setData(fresh);
       }
-    } catch {}
+    } catch { }
     setLoading(false);
   };
 
@@ -218,8 +218,8 @@ const Admin = () => {
           f.sentiment === "positive"
             ? "Positif"
             : f.sentiment === "negative"
-            ? "Negatif"
-            : "Netral",
+              ? "Negatif"
+              : "Netral",
         "Confidence (%)": Math.round(f.confidence * 100),
         Tanggal: format(new Date(f.created_at), "dd MMM yyyy, HH:mm"),
       }));
@@ -254,90 +254,90 @@ const Admin = () => {
       ]);
       const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
 
-    // Header
-    doc.setFillColor(30, 41, 59);
-    doc.rect(0, 0, 297, 25, "F");
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "bold");
-    doc.text("Laporan Feedback Evaluasi PKKMB", 14, 12);
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "normal");
-    doc.text(
-      `Dicetak pada: ${format(new Date(), "dd MMMM yyyy, HH:mm")}  |  Total data: ${filtered.length} feedback`,
-      14,
-      20
-    );
-
-    // Summary stats
-    const positif = filtered.filter((f) => f.sentiment === "positive").length;
-    const negatif = filtered.filter((f) => f.sentiment === "negative").length;
-    const netral = filtered.filter((f) => f.sentiment === "neutral").length;
-    doc.setTextColor(30, 41, 59);
-    doc.setFontSize(9);
-    doc.setFont("helvetica", "bold");
-    doc.text(
-      `Positif: ${positif}  |  Netral: ${netral}  |  Negatif: ${negatif}`,
-      14,
-      32
-    );
-
-    const tableRows = filtered.map((f) => [
-      f.name || "Anonim",
-      f.prodi,
-      f.comment.length > 120 ? f.comment.slice(0, 120) + "..." : f.comment,
-      f.sentiment === "positive" ? "Positif" : f.sentiment === "negative" ? "Negatif" : "Netral",
-      `${Math.round(f.confidence * 100)}%`,
-      format(new Date(f.created_at), "dd/MM/yyyy HH:mm"),
-    ]);
-
-    autoTable(doc, {
-      startY: 36,
-      head: [["Nama", "Program Studi", "Komentar", "Sentimen", "Conf.", "Tanggal"]],
-      body: tableRows,
-      styles: { fontSize: 7.5, cellPadding: 2.5, overflow: "linebreak" },
-      headStyles: {
-        fillColor: [30, 41, 59],
-        textColor: [255, 255, 255],
-        fontStyle: "bold",
-        fontSize: 8,
-      },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
-      columnStyles: {
-        0: { cellWidth: 28 },
-        1: { cellWidth: 38 },
-        2: { cellWidth: 110 },
-        3: { cellWidth: 22 },
-        4: { cellWidth: 16 },
-        5: { cellWidth: 32 },
-      },
-      didDrawCell: (data) => {
-        if (data.section === "body" && data.column.index === 3) {
-          const sentiment = filtered[data.row.index]?.sentiment;
-          if (sentiment === "positive") {
-            doc.setTextColor(22, 163, 74);
-          } else if (sentiment === "negative") {
-            doc.setTextColor(220, 38, 38);
-          } else {
-            doc.setTextColor(107, 114, 128);
-          }
-        }
-      },
-    });
-
-    // Footer
-    const pageCount = (doc as any).internal.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) {
-      doc.setPage(i);
-      doc.setFontSize(7);
-      doc.setTextColor(150, 150, 150);
+      // Header
+      doc.setFillColor(30, 41, 59);
+      doc.rect(0, 0, 297, 25, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.text("Laporan Feedback Evaluasi PKKMB", 14, 12);
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "normal");
       doc.text(
-        `Halaman ${i} dari ${pageCount}  —  Sistem Feedback PKKMB`,
-        doc.internal.pageSize.getWidth() / 2,
-        doc.internal.pageSize.getHeight() - 5,
-        { align: "center" }
+        `Dicetak pada: ${format(new Date(), "dd MMMM yyyy, HH:mm")}  |  Total data: ${filtered.length} feedback`,
+        14,
+        20
       );
-    }
+
+      // Summary stats
+      const positif = filtered.filter((f) => f.sentiment === "positive").length;
+      const negatif = filtered.filter((f) => f.sentiment === "negative").length;
+      const netral = filtered.filter((f) => f.sentiment === "neutral").length;
+      doc.setTextColor(30, 41, 59);
+      doc.setFontSize(9);
+      doc.setFont("helvetica", "bold");
+      doc.text(
+        `Positif: ${positif}  |  Netral: ${netral}  |  Negatif: ${negatif}`,
+        14,
+        32
+      );
+
+      const tableRows = filtered.map((f) => [
+        f.name || "Anonim",
+        f.prodi,
+        f.comment.length > 120 ? f.comment.slice(0, 120) + "..." : f.comment,
+        f.sentiment === "positive" ? "Positif" : f.sentiment === "negative" ? "Negatif" : "Netral",
+        `${Math.round(f.confidence * 100)}%`,
+        format(new Date(f.created_at), "dd/MM/yyyy HH:mm"),
+      ]);
+
+      autoTable(doc, {
+        startY: 36,
+        head: [["Nama", "Program Studi", "Komentar", "Sentimen", "Conf.", "Tanggal"]],
+        body: tableRows,
+        styles: { fontSize: 7.5, cellPadding: 2.5, overflow: "linebreak" },
+        headStyles: {
+          fillColor: [30, 41, 59],
+          textColor: [255, 255, 255],
+          fontStyle: "bold",
+          fontSize: 8,
+        },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: {
+          0: { cellWidth: 28 },
+          1: { cellWidth: 38 },
+          2: { cellWidth: 110 },
+          3: { cellWidth: 22 },
+          4: { cellWidth: 16 },
+          5: { cellWidth: 32 },
+        },
+        didDrawCell: (data) => {
+          if (data.section === "body" && data.column.index === 3) {
+            const sentiment = filtered[data.row.index]?.sentiment;
+            if (sentiment === "positive") {
+              doc.setTextColor(22, 163, 74);
+            } else if (sentiment === "negative") {
+              doc.setTextColor(220, 38, 38);
+            } else {
+              doc.setTextColor(107, 114, 128);
+            }
+          }
+        },
+      });
+
+      // Footer
+      const pageCount = (doc as any).internal.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFontSize(7);
+        doc.setTextColor(150, 150, 150);
+        doc.text(
+          `Halaman ${i} dari ${pageCount}  —  Sistem Feedback PKKMB`,
+          doc.internal.pageSize.getWidth() / 2,
+          doc.internal.pageSize.getHeight() - 5,
+          { align: "center" }
+        );
+      }
 
       doc.save(`feedback-pkkmb-${format(new Date(), "yyyyMMdd-HHmm")}.pdf`);
       toast.success("Laporan berhasil diekspor ke format PDF");
@@ -782,11 +782,10 @@ const Admin = () => {
 
             {testResult && (
               <div
-                className={`p-3 rounded-md text-xs border ${
-                  testResult.success
+                className={`p-3 rounded-md text-xs border ${testResult.success
                     ? "bg-primary/10 text-primary border-primary/20"
                     : "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/30 dark:text-red-400 dark:border-red-800"
-                }`}
+                  }`}
               >
                 {testResult.message}
               </div>

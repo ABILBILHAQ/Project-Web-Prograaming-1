@@ -225,16 +225,50 @@ describe("Gemini & Sentiment Analysis Service", () => {
     expect(analyzeSentimentLocally("Panas banget sih emang di lapangan.").sentiment).toBe("negative");
   });
 
-  it("should generate structured recommendations", async () => {
-    const res = await generateRecommendationWithGemini({
+  it("should generate structured recommendations tailored to specific comment content and sentiment", async () => {
+    const soundNeg = await generateRecommendationWithGemini({
       comment: "Sound system di aula sering mati sehingga materi tidak terdengar.",
       sentiment: "negative",
       confidence: 0.88,
       prodi: "Teknik Elektro",
     });
 
-    expect(res.text).toContain("RINGKASAN");
-    expect(res.text).toContain("REKOMENDASI");
+    const ishomaNeutral = await generateRecommendationWithGemini({
+      comment: "Acara pembukaannya megah dan sangat berkesan, namun waktu istirahat dan ibadah siang terasa agak terburu-buru.",
+      sentiment: "neutral",
+      confidence: 0.78,
+      prodi: "Sistem Informasi",
+    });
+
+    const tugasNeg = await generateRecommendationWithGemini({
+      comment: "Penugasan resume materi PKKMB agak terlalu banyak dalam tenggat waktu yang sempit, mahasiswa baru jadi kurang tidur.",
+      sentiment: "negative",
+      confidence: 0.92,
+      prodi: "Ilmu Komunikasi",
+    });
+
+    const ukmPos = await generateRecommendationWithGemini({
+      comment: "Expo UKM dan organisasi mahasiswa sangat inspiratif! Saya jadi tahu minat organisasi yang ingin diikuti.",
+      sentiment: "positive",
+      confidence: 0.94,
+      prodi: "Manajemen",
+    });
+
+    expect(soundNeg.text).toContain("RINGKASAN");
+    expect(soundNeg.text).toContain("REKOMENDASI TINDAKAN KONKRET");
+    expect(soundNeg.text.toLowerCase()).toMatch(/mikrofon|speaker|sound/);
+
+    // Komentar netral kontras (pembukaan megah + istirahat/ibadah terburu-buru) membahas kedua aspek spesifik
+    expect(ishomaNeutral.text.toLowerCase()).toMatch(/ishoma|ibadah/);
+    expect(ishomaNeutral.text).not.toEqual(soundNeg.text);
+
+    // Dua komentar negatif dengan topik berbeda menghasilkan tindakan konkret yang berbeda pula
+    expect(tugasNeg.text.toLowerCase()).toMatch(/resume|deadline|tidur/);
+    expect(tugasNeg.text).not.toEqual(soundNeg.text);
+
+    // Komentar positif tentang UKM menghasilkan rekomendasi spesifik UKM/ormawa
+    expect(ukmPos.text.toLowerCase()).toMatch(/ukm|ormawa|recruitment/);
+    expect(ukmPos.text).not.toEqual(ishomaNeutral.text);
   });
 });
 

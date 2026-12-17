@@ -1,5 +1,7 @@
 // Gemini AI & Sentiment Analysis Service for PKKMB Feedback
 
+import { buildContextualRecommendation } from "./recommendationEngine";
+
 export type Sentiment = "positive" | "negative" | "neutral";
 
 export interface SentimentAnalysisResult {
@@ -510,7 +512,9 @@ Jawab HANYA dalam format JSON murni berikut tanpa tanda kutip markdown (\`\`\`js
 
       if (!response.ok) {
         console.warn(`Gemini (${model}) returned status ${response.status}`);
-        continue; // try next model if 404 or temporary issue
+        // Jika API key tidak valid (400/403), jangan ulangi ke model lain agar tidak lambat
+        if (response.status === 400 || response.status === 403) break;
+        continue;
       }
 
       const data = await response.json();
@@ -566,27 +570,37 @@ export async function generateRecommendationWithGemini(
 
   if (apiKey) {
     const prompt = `Anda adalah konsultan ahli evaluasi akademik dan kegiatan kemahasiswaan PKKMB (Program Pengenalan Kehidupan Kampus bagi Mahasiswa Baru).
-Analisis masukan mahasiswa berikut dan berikan rekomendasi tindak lanjut konkret untuk panitia PKKMB:
+Analisis masukan mahasiswa berikut dan berikan rekomendasi tindak lanjut konkret yang SPESIFIK menjawab isi komentar dan sentimennya:
 
 Data Masukan:
 - Komentar: "${row.comment}"
 - Program Studi: ${row.prodi || "Umum"}
 - Sentimen Terdeteksi: ${sentimenLabel} (Keyakinan: ${confidencePct}%)
 
-Susun respons secara profesional dalam Bahasa Indonesia dengan struktur berikut:
+ATURAN PENTING:
+- Rekomendasi WAJIB merujuk langsung pada masalah, fasilitas, jadwal, atau apresiasi spesifik yang disebutkan dalam komentar di atas.
+- JANGAN memberikan kalimat generik yang sama untuk semua komentar (seperti sekadar "lakukan survei berkala" atau "dokumentasikan ke LPJ").
+- Sesuaikan tindakan secara tegas dengan sentimen ${sentimenLabel}: jika Positif fokus pada mempertahankan/mereplikasi aspek spesifik yang berhasil; jika Negatif fokus pada perbaikan teknis konkret atas masalah yang dikeluhkan; jika Netral analisis baik sisi positif maupun catatan perbaikannya secara spesifik.
+- Gunakan teks bersih tanpa tanda bintang markdown (**).
+
+Susun respons dalam Bahasa Indonesia dengan struktur berikut:
 1. RINGKASAN MASALAH / POIN UTAMA:
-(Ringkas isu pokok atau apresiasi yang disampaikan mahasiswa dalam 2-3 kalimat)
+(2-3 kalimat merangkum isi spesifik komentar dan konteks sentimennya)
 
 2. ANALISIS DAMPAK TERHADAP MAHASISWA BARU:
-(Analisis singkat bagaimana hal ini mempengaruhi adaptasi dan kenyamanan mahasiswa baru)
+(Analisis dampak spesifik dari hal yang disebutkan pada komentar terhadap mahasiswa baru)
 
 3. REKOMENDASI TINDAKAN KONKRET:
-- Tindakan Jangka Pendek (segera diperbaiki dalam evaluasi harian/mingguan)
-- Tindakan Jangka Panjang (perbaikan SOP/kurikulum PKKMB tahun depan)
+- Tindakan Jangka Pendek:
+  • ...
+  • ...
+- Tindakan Jangka Panjang:
+  • ...
+  • ...
 
 4. KESIMPULAN & TEMA:
-Tema Teridentifikasi: [Tema, misal: Fasilitas & Konsumsi / Manajemen Waktu / Sikap Panitia / Konten Materi]
-Sentimen: ${sentimenLabel}`;
+Tema Teridentifikasi: [Tema spesifik sesuai isi komentar]
+Sentimen: ${sentimenLabel} (${confidencePct}%)`;
 
     const models = ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-2.5-flash"];
     for (const model of models) {
@@ -599,7 +613,7 @@ Sentimen: ${sentimenLabel}`;
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
               generationConfig: {
-                temperature: 0.7,
+                temperature: 0.4,
                 maxOutputTokens: 1024,
               },
             }),
@@ -610,8 +624,10 @@ Sentimen: ${sentimenLabel}`;
           const data = await response.json();
           const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
           if (text) {
-            return { text, source: "gemini" };
+            return { text: text.replace(/\*\*/g, "").trim(), source: "gemini" };
           }
+        } else if (response.status === 400 || response.status === 403) {
+          break;
         }
       } catch (err) {
         console.warn(`Error generating recommendation with ${model}:`, err);
@@ -619,37 +635,11 @@ Sentimen: ${sentimenLabel}`;
     }
   }
 
-  // Local fallback recommendation generator
-  const isPositive = row.sentiment === "positive";
-  const isNegative = row.sentiment === "negative";
-
-  const localText = `1. RINGKASAN MASALAH / POIN UTAMA:
-${isPositive
-      ? `Mahasiswa mengapresiasi positif jalannya kegiatan PKKMB dengan komentar: "${row.comment}". Hal ini menunjukkan antusiasme yang tinggi terhadap rangkaian pengenalan kampus.`
-      : isNegative
-        ? `Terdapat keluhan atau catatan kritis dari mahasiswa: "${row.comment}". Masukan ini mengindikasikan adanya kendala teknis atau operasional yang perlu segera ditangani.`
-        : `Mahasiswa memberikan masukan berimbang mengenai kegiatan PKKMB: "${row.comment}". Informasi ini dapat digunakan sebagai bahan evaluasi perbaikan umum.`}
-
-2. ANALISIS DAMPAK TERHADAP MAHASISWA BARU:
-${isPositive
-      ? `Kegiatan yang berjalan baik meningkatkan rasa percaya diri dan keterikatan mahasiswa baru terhadap almamater.`
-      : isNegative
-        ? `Kendala yang dirasakan dapat menurunkan konsentrasi dan kenyamanan mahasiswa baru dalam menyerap materi orientasi.`
-        : `Mahasiswa baru membutuhkan kejelasan informasi dan konsistensi pelaksanaan kegiatan agar proses adaptasi optimal.`}
-
-3. REKOMENDASI TINDAKAN KONKRET:
-- Tindakan Jangka Pendek:
-  ${isPositive ? "• Pertahankan performa panitia dan sampaikan apresiasi kepada tim yang bertugas." : "• Segera tindak lanjuti kendala yang dilaporkan pada briefing harian panitia."}
-  • Lakukan survei berkala di tiap akhir sesi untuk memantau kenyamanan peserta.
-- Tindakan Jangka Panjang:
-  • Dokumentasikan masukan ini ke dalam Laporan Pertanggungjawaban (LPJ) PKKMB.
-  • Lakukan perbaikan SOP dan mitigasi risiko teknis untuk periode penerimaan mahasiswa baru mendatang.
-
-4. KESIMPULAN & TEMA:
-Tema Teridentifikasi: Evaluasi Operasional & Pengalaman Peserta PKKMB
-Sentimen: ${sentimenLabel} (${confidencePct}%)`;
-
-  return { text: localText, source: "local" };
+  // Mesin analisis kontekstual lokal berbasis isi spesifik komentar & sentimen
+  return {
+    text: buildContextualRecommendation(row),
+    source: "local",
+  };
 }
 
 export async function testGeminiApiKey(key: string): Promise<{ success: boolean; message: string }> {
